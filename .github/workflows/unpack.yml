@@ -1,0 +1,38 @@
+# Bootstrap: unpack bertani-kit.zip (uploaded via the GitHub web UI) into the
+# repo root and commit everything, so the render workflow inside the zip
+# becomes available. Run once via Actions > "Unpack upload".
+# (Deletes itself from the zip afterwards? No — it stays as a harmless file;
+# the zip itself is removed after unpacking.)
+name: Unpack upload
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the uploaded zip into the repo
+        run: |
+          ls -la bertani-kit.zip
+          unzip -o bertani-kit.zip
+          rm bertani-kit.zip
+          echo "--- repo root after unpack ---"
+          ls -la
+          echo "--- workflow present? ---"
+          ls -la .github/workflows/
+          test -f .github/workflows/render-bertani-kit.yml && echo "render workflow OK" || (echo "render workflow MISSING"; exit 1)
+          test -f src/videos/02_bertani/timeline.ts && echo "02_bertani OK" || (echo "02_bertani MISSING"; exit 1)
+      - name: Commit the unpacked tree
+        run: |
+          git config user.name "bertani-kit-upload"
+          git config user.email "upload@local"
+          git add -A
+          git status --short | head -100
+          git commit -m "Bertani KIT v1" || echo "nothing to commit"
+          git push
