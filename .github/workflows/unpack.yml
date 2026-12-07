@@ -5,11 +5,15 @@
 # the zip itself is removed after unpacking.)
 name: Unpack upload
 
+
 on:
   workflow_dispatch:
 
+
 permissions:
   contents: write
+  workflows: write
+
 
 jobs:
   unpack:
@@ -36,3 +40,4 @@ jobs:
           git status --short | head -100
           git commit -m "Bertani KIT v1" || echo "nothing to commit"
           git push
+
