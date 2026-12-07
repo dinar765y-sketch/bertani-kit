@@ -1,0 +1,227 @@
+# Render Bertani-KIT ("Petani Pertama", kit version, 61.19 s, 1836 frames,
+# 1080x1920 @30fps) di GitHub Actions — GRATIS.
+#
+# Adaptasi dari pola render-bertani.yml yang TERBUKTI (repo
+# dinar765y-sketch/bridge-short, Bertani v3, 7 Des 2026: test lolos, full
+# 13/13 job, 2076 frame): repo PUBLIK dapat standard runner (4 vCPU / 16 GB)
+# GRATIS dan TANPA BATAS menit. Bedanya dari pola v3:
+#   - Komposisi "Video" dari Animated Shorts Kit, story 02_bertani
+#     (VIDEO=02_bertani — alias @story di remotion.config.ts).
+#   - Script scripts/render-frames-kit.mjs (swangle + disable-dev-shm-usage,
+#     concurrency 2; tanpa inputProps DPR — kit tidak memakai DPR prop).
+#   - Test = 10 frame 25-34 (shot hook: sower + plakat "12.000 TAHUN LALU").
+#   - Full = 13 job paralel, ~141 frame tiap chunk (total 1836 frame).
+#   - Output = frame JPEG per chunk (bukan mp4); stitch + mux narasi
+#     dilakukan lokal dengan bertani_audio/vo_track.mp3 (61,19 dtk).
+#
+# Cara pakai:
+#   1. Push repo ini (termasuk src/videos/02_bertani/ + workflow ini) ke main.
+#   2. Tab Actions > "Render Bertani KIT chunks" > Run workflow >
+#      mode: test — dulu (10 frame, validasi pipeline).
+#      LIHAT frame 30 di artifact: harus sower close-up + plakat
+#      "12.000 TAHUN LALU", BUKAN biru polos.
+#   3. Kalau test lolos, Run workflow > mode: full, chunk_set: all —
+#      13 job paralel, total dinding ~20-30 menit.
+#   4. Download 13 artifact bertani-kit-c01..c13, gabung jadi 1836 frame,
+#      stitch 30fps + mux vo_track.mp3 jadi PETANI-PERTAMA-KIT.mp4.
+#
+# 2K (1440x2560, scale 1.3333): sama seperti di atas dengan scale: 1.3333,
+# jalankan chunk_set=a dulu, download 7 artifact, HAPUS artifact gelombang A,
+# lalu chunk_set=b, download 6 artifact, hapus lagi ('all' hanya untuk 1080p).
+# TIDAK ada mining / crypto — ini render video biasa (Remotion + Three.js).
+
+name: Render Bertani KIT chunks
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = 10 frame di sekitar frame 30 (validasi pipeline); full = 13 rentang paralel"
+        required: true
+        default: test
+        type: choice
+        options:
+          - test
+          - full
+          - stills
+      frames:
+        description: "mode stills: rentang frame yang di-render, mis. 998-1129 (shot harvest) atau 1700-1700"
+        required: false
+        default: "0-69"
+        type: string
+      scale:
+        description: "Skala ukuran output: 1 = 1080x1920; 1.3333 = 1440x2560 (2K)"
+        required: true
+        default: "1"
+        type: choice
+        options:
+          - "1"
+          - "1.3333"
+      chunk_set:
+        description: "Gelombang chunk mode full: all = 13 chunk (1080p saja); a = c01-c07; b = c08-c13"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - a
+          - b
+
+permissions:
+  contents: read
+
+jobs:
+  # ---- Mode test: 1 job, frame 25-34 (shot hook: sower + plakat "12.000 TAHUN LALU") ----
+  test:
+    if: inputs.mode == 'test'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install headless-Chrome deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2 ffmpeg python3
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+      - name: Locate chrome-headless-shell
+        run: |
+          CHROME=$(ls node_modules/.remotion/chrome-headless-shell/*/linux64/chrome-headless-shell-linux64/chrome-headless-shell 2>/dev/null | head -1)
+          if [ -z "$CHROME" ]; then npx remotion browser ensure; CHROME=$(ls node_modules/.remotion/chrome-headless-shell/*/linux64/chrome-headless-shell-linux64/chrome-headless-shell | head -1);
+          echo "CHROME_EXECUTABLE=$CHROME" >> "$GITHUB_ENV"
+          test -x "$CHROME" && echo "chrome OK: $CHROME" || (echo "chrome NOT FOUND"; exit 1)
+      - name: Render frames 25-34
+        env:
+          VIDEO: 02_bertani
+          REMOTION_TMP: ${{ github.workspace }}/remotion-tmp
+        run: |
+          node scripts/render-frames-kit.mjs out/kit/frames-test "25-34" "${{ inputs.scale }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bertani-kit-test
+          path: out/kit/frames-test
+          retention-days: 5
+
+  # ---- Mode stills: 1 job, rentang frame apa pun (input `frames`) ----
+  stills:
+    if: inputs.mode == 'stills'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install headless-Chrome deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2 ffmpeg python3
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+      - name: Locate chrome-headless-shell
+        run: |
+          CHROME=$(ls node_modules/.remotion/chrome-headless-shell/*/linux64/chrome-headless-shell-linux64/chrome-headless-shell 2>/dev/null | head -1)
+          if [ -z "$CHROME" ]; then npx remotion browser ensure; CHROME=$(ls node_modules/.remotion/chrome-headless-shell/*/linux64/chrome-headless-shell-linux64/chrome-headless-shell | head -1);
+          echo "CHROME_EXECUTABLE=$CHROME" >> "$GITHUB_ENV"
+          test -x "$CHROME" && echo "chrome OK: $CHROME" || (echo "chrome NOT FOUND"; exit 1)
+      - name: Render frames ${{ inputs.frames }}
+        env:
+          VIDEO: 02_bertani
+          REMOTION_TMP: ${{ github.workspace }}/remotion-tmp
+        run: |
+          node scripts/render-frames-kit.mjs out/kit/frames-stills "${{ inputs.frames }}" "${{ inputs.scale }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bertani-kit-stills
+          path: out/kit/frames-stills
+          retention-days: 5
+
+  # ---- Mode full: 13 job paralel, 1836 frame (0..1835), dua gelombang ----
+  # 'all' runs every chunk (1080p saja; total artifact ~350-450 MB).
+  # Dua job (a/b), bukan satu matrix dengan job-level `if`: konteks `matrix`
+  # TIDAK tersedia di job-level `if` (dispatch 422). Langkah render dibagi
+  # lewat YAML anchor &render_steps / *render_steps.
+  render_a:
+    if: inputs.mode == 'full' && (inputs.chunk_set == 'all' || inputs.chunk_set == 'a')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - chunk: "c01"
+            range: "0-140"
+          - chunk: "c02"
+            range: "141-281"
+          - chunk: "c03"
+            range: "282-422"
+          - chunk: "c04"
+            range: "423-563"
+          - chunk: "c05"
+            range: "564-704"
+          - chunk: "c06"
+            range: "705-845"
+          - chunk: "c07"
+            range: "846-986"
+    steps: &render_steps
+      - uses: actions/checkout@v4
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install headless-Chrome deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2 ffmpeg python3
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+      - name: Locate chrome-headless-shell
+        run: |
+          CHROME=$(ls node_modules/.remotion/chrome-headless-shell/*/linux64/chrome-headless-shell-linux64/chrome-headless-shell 2>/dev/null | head -1)
+          if [ -z "$CHROME" ]; then npx remotion browser ensure; CHROME=$(ls node_modules/.remotion/chrome-headless-shell/*/linux64/chrome-headless-shell-linux64/chrome-headless-shell | head -1);
+          echo "CHROME_EXECUTABLE=$CHROME" >> "$GITHUB_ENV"
+          test -x "$CHROME" && echo "chrome OK: $CHROME" || (echo "chrome NOT FOUND"; exit 1)
+      - name: Render frames ${{ matrix.chunk }} (${{ matrix.range }})
+        env:
+          VIDEO: 02_bertani
+          REMOTION_TMP: ${{ github.workspace }}/remotion-tmp
+        run: |
+          node scripts/render-frames-kit.mjs out/kit/frames-${{ matrix.chunk }} "${{ matrix.range }}" "${{ inputs.scale }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bertani-kit-${{ matrix.chunk }}
+          path: out/kit/frames-${{ matrix.chunk }}
+          retention-days: 5
+
+  render_b:
+    if: inputs.mode == 'full' && (inputs.chunk_set == 'all' || inputs.chunk_set == 'b')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - chunk: "c08"
+            range: "987-1127"
+          - chunk: "c09"
+            range: "1128-1268"
+          - chunk: "c10"
+            range: "1269-1409"
+          - chunk: "c11"
+            range: "1410-1550"
+          - chunk: "c12"
+            range: "1551-1691"
+          - chunk: "c13"
+            range: "1692-1835"
+    steps: *render_steps
