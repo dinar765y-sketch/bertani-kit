@@ -12,6 +12,14 @@ name: Unpack upload
 
 
 
+
+
+
+
+
+
+
+
 on:
   workflow_dispatch:
 
@@ -22,7 +30,24 @@ on:
 
 
 
-permissions: write-all
+
+
+
+
+
+
+
+
+permissions:
+  contents: write
+
+
+
+
+
+
+
+
 
 
 
@@ -48,14 +73,24 @@ jobs:
           ls -la .github/workflows/
           test -f .github/workflows/render-bertani-kit.yml && echo "render workflow OK" || (echo "render workflow MISSING"; exit 1)
           test -f src/videos/02_bertani/timeline.ts && echo "02_bertani OK" || (echo "02_bertani MISSING"; exit 1)
+      - name: Show the render workflow file for manual upload
+        run: |
+          echo "--- BEGIN render-bertani-kit.yml ---"
+          cat .github/workflows/render-bertani-kit.yml
+          echo "--- END render-bertani-kit.yml ---"
       - name: Commit the unpacked tree
         run: |
           git config user.name "bertani-kit-upload"
           git config user.email "upload@local"
           git add -A
+          git reset -q .github/workflows/render-bertani-kit.yml
           git status --short | head -100
           git commit -m "Bertani KIT v1" || echo "nothing to commit"
           git push
+
+
+
+
 
 
 
