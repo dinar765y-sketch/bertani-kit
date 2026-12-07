@@ -56,7 +56,7 @@ export const TAKES: Take[] = [
   {name: 'village', why: 'the village grows — three subjects, travel craftsman -> leader -> children', keys: [
     // v2: Rule 26 village was 5.9 (still 5%) — the FS lasted ~4.2 s. Now it arcs harder
     // and the MS on the preacher starts at 'membesar' (~3.1 s in) instead of 'pemimpin'.
-    K(R.village, ['mechanic', 'preacher'], 'FS', 0, 8, 44, {push: 1.08}),
+    K(R.village, ['mechanic', 'preacher'], 'FS', 0, 8, 44, {move: 'arc', dur: 1.0, push: 1.08}),
     K(T('village', 'membesar'), 'preacher', 'MS', 12, 5, 40, {move: 'arc', dur: 0.9, push: 1.05}),
     K(T('village', 'dimulai'), ['teacher', 'kid', 'paperboy'], 'FS', -15, 8, 42, {move: 'pan', dur: 1.0, push: 1.04})]},
   {name: 'price', why: 'dawn to dark, bent over — low angle on the tired walk, sun sweeps', keys: [
