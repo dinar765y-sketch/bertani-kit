@@ -16,6 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { globSync } from "node:fs";
+import webpack from "webpack";
 import { bundle } from "@remotion/bundler";
 import { renderFrames, selectComposition } from "@remotion/renderer";
 
@@ -47,9 +48,43 @@ const chromiumOptions = {
 };
 
 console.log("Bundling...");
+// Mirror remotion.config.ts: the @story alias (src/videos/<VIDEO>) and the
+// Full-light chars -> chars_full swap are defined there via
+// Config.overrideWebpackConfig, but bundle() does NOT read remotion.config.ts,
+// so they must be passed explicitly as webpackOverride — otherwise imports
+// like '@story/takes' fail to resolve (this broke the first GitHub test run).
+const webpackOverride = (config) => {
+  const full = process.env.REMOTION_LOOK === "full";
+  const plugins = full
+    ? [
+        ...(config.plugins ?? []),
+        new webpack.NormalModuleReplacementPlugin(
+          /(^|\/)chars\/(rig|charparts|faceLight)$/,
+          (r) => {
+            r.request = r.request.replace(
+              /chars\/(rig|charparts|faceLight)$/,
+              "chars_full/$1"
+            );
+          }
+        ),
+      ]
+    : config.plugins;
+  return {
+    ...config,
+    plugins,
+    resolve: {
+      ...config.resolve,
+      alias: {
+        ...(config.resolve?.alias ?? {}),
+        "@story": path.resolve(process.cwd(), "src/videos", video),
+      },
+    },
+  };
+};
 const serveUrl = await bundle({
   entryPoint: path.resolve("src/index.ts"),
   publicDir: path.resolve("public"),
+  webpackOverride,
 });
 
 console.log("Selecting composition Video...");
